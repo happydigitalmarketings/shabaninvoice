@@ -554,7 +554,7 @@ const CreateInvoice: React.FC = () => {
                   <th style={{ width: 36 }}>#</th>
                   <th style={{ width: '25%' }}>Product</th>
                   <th style={{ width: 90 }}>HSN/SAC</th>
-                  <th style={{ width: 70 }}>Qty</th>
+                  <th style={{ width: 110 }}>Qty</th>
                   <th style={{ width: 80 }}>Unit</th>
                   <th style={{ width: 100 }}>Rate (₹)</th>
                   <th style={{ width: 100 }}>Taxable</th>
