@@ -591,13 +591,21 @@ const create = async (req, res) => {
       if (!req.body.customer) req.body.customer = {};
       req.body.customer.branch = branchName;
     }
-    if (req.body.paymentTerms && req.body.paymentTerms.toLowerCase() === 'paid') {
-      req.body.paymentStatus = 'paid';
-      if (req.body.grandTotal !== undefined && !req.body.amountPaid) {
-        req.body.amountPaid = req.body.grandTotal;
-        req.body.balanceDue = 0;
-      }
-    }
+    const grandTotal = Math.max(0, Number(req.body.grandTotal) || 0);
+    const markedPaid =
+      req.body.paymentStatus === 'paid' ||
+      (typeof req.body.paymentTerms === 'string' && req.body.paymentTerms.toLowerCase() === 'paid');
+    const amountPaid = markedPaid
+      ? grandTotal
+      : Math.min(grandTotal, Math.max(0, Number(req.body.amountPaid) || 0));
+    req.body.amountPaid = amountPaid;
+    req.body.balanceDue = Math.max(0, grandTotal - amountPaid);
+    req.body.paymentStatus = markedPaid || (grandTotal > 0 && amountPaid >= grandTotal)
+      ? 'paid'
+      : amountPaid > 0
+        ? 'partial'
+        : 'unpaid';
+
     const invoice = await Invoice.create(req.body);
     res.status(201).json(invoice);
   } catch (err) {
