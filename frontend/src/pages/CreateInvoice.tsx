@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, Trash2, Search, AlertTriangle, UploadCloud, FileText, X } from 'lucide-react';
 import { invoicesApi } from '../api/invoices.api';
@@ -84,6 +84,7 @@ const CreateInvoice: React.FC = () => {
   // Saving
   const [saving, setSaving] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
+  const saveInProgress = useRef(false);
 
   useEffect(() => {
     productsApi.getAll().then(r => setProducts(r.data || [])).catch(() => { });
@@ -299,7 +300,9 @@ const CreateInvoice: React.FC = () => {
   };
 
   const handleSave = async (asDraft = false) => {
+    if (saveInProgress.current) return;
     if (!validate()) return;
+    saveInProgress.current = true;
     const setter = asDraft ? setSavingDraft : setSaving;
     try {
       setter(true);
@@ -336,6 +339,7 @@ const CreateInvoice: React.FC = () => {
       toast.error((e as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Could not save invoice');
     } finally {
       setter(false);
+      saveInProgress.current = false;
     }
   };
 
