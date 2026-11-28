@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, Filter, FileText, Eye, Edit, Archive, Paperclip, UploadCloud, Trash2 } from 'lucide-react';
+import { Plus, Search, Filter, FileText, Eye, Edit, Archive, Paperclip, UploadCloud, Trash2, RefreshCw } from 'lucide-react';
 import { invoicesApi } from '../api/invoices.api';
 import { formatCurrency } from '../utils/formatCurrency';
 import { safeFormatDate, formatInvoicePdfName } from '../utils/date.utils';
@@ -47,6 +47,7 @@ const Invoices: React.FC = () => {
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [uploadInvoiceTargetId, setUploadInvoiceTargetId] = useState<string | undefined>(undefined);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [updatingPaymentId, setUpdatingPaymentId] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const limit = 20;
@@ -119,13 +120,52 @@ const Invoices: React.FC = () => {
     }
   };
 
-  const payBadge = (s: string) => {
+  const handleTogglePaymentStatus = async (invoice: InvoiceSummary) => {
+    const nextStatus = invoice.paymentStatus === 'paid' ? 'unpaid' : 'paid';
+    const confirmation = nextStatus === 'unpaid'
+      ? `Mark invoice "${invoice.invoiceNumber}" as unpaid? This resets the balance due and clears its recorded payment entries.`
+      : `Mark invoice "${invoice.invoiceNumber}" as paid? This sets the amount paid to the full invoice total.`;
+    if (!window.confirm(confirmation)) return;
+
+    try {
+      setUpdatingPaymentId(invoice._id);
+      await invoicesApi.setPaymentStatus(invoice._id, nextStatus);
+      toast.success(`Invoice "${invoice.invoiceNumber}" marked as ${nextStatus}`);
+      await fetchInvoices();
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Could not update payment status';
+      toast.error(msg);
+    } finally {
+      setUpdatingPaymentId(null);
+    }
+  };
+
+  const payBadge = (invoice: InvoiceSummary) => {
+    const s = invoice.paymentStatus;
     const cls: Record<string, string> = {
       unpaid:  'badge badge-unpaid',
       partial: 'badge badge-partial',
       paid:    'badge badge-paid',
       draft:   'badge badge-draft',
     };
+    if (invoice.status === 'issued' && (s === 'paid' || s === 'unpaid')) {
+      const nextStatus = s === 'paid' ? 'unpaid' : 'paid';
+      return (
+        <button
+          type="button"
+          className={cls[s]}
+          style={{ cursor: updatingPaymentId === invoice._id ? 'wait' : 'pointer', font: 'inherit' }}
+          onClick={() => handleTogglePaymentStatus(invoice)}
+          disabled={updatingPaymentId === invoice._id}
+          title={`Click to mark as ${nextStatus}`}
+          aria-label={`Mark invoice ${invoice.invoiceNumber} as ${nextStatus}`}
+        >
+          {s} <RefreshCw size={11} />
+        </button>
+      );
+    }
     return <span className={cls[s] || 'badge badge-draft'}>{s}</span>;
   };
 
@@ -331,7 +371,7 @@ const Invoices: React.FC = () => {
                     <td style={{ color: inv.balanceDue > 0 ? 'var(--color-warning)' : 'var(--color-success)' }}>
                       {formatCurrency(inv.balanceDue)}
                     </td>
-                    <td>{payBadge(inv.paymentStatus)}</td>
+                    <td>{payBadge(inv)}</td>
                     <td>{statusBadge(inv.status)}</td>
                     <td>
                       <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end', alignItems: 'center' }}>

@@ -726,6 +726,38 @@ const addPayment = async (req, res) => {
   }
 };
 
+// PATCH /api/invoices/:id/payment-status
+const setPaymentStatus = async (req, res) => {
+  try {
+    const { paymentStatus } = req.body || {};
+    if (!['paid', 'unpaid'].includes(paymentStatus)) {
+      return res.status(400).json({ message: 'Payment status must be paid or unpaid' });
+    }
+
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) return res.status(404).json({ message: 'Invoice not found' });
+    if (invoice.status !== 'issued') {
+      return res.status(400).json({ message: 'Only issued invoices can have their payment status changed' });
+    }
+
+    if (paymentStatus === 'paid') {
+      invoice.paymentStatus = 'paid';
+      invoice.amountPaid = invoice.grandTotal;
+      invoice.balanceDue = 0;
+    } else {
+      invoice.paymentStatus = 'unpaid';
+      invoice.amountPaid = 0;
+      invoice.balanceDue = invoice.grandTotal;
+      invoice.payments = [];
+    }
+
+    await invoice.save();
+    res.json(invoice);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
 // GET /api/invoices/reports/summary
 const reportSummary = async (req, res) => {
   try {
@@ -1074,6 +1106,7 @@ module.exports = {
   issue,
   cancel,
   addPayment,
+  setPaymentStatus,
   nextNumber,
   reportSummary,
   uploadPdf,

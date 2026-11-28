@@ -16,6 +16,8 @@ export const invoicesApi = {
 
   create: (data: unknown)  => axiosClient.post('/invoices', data),
   update: (id: string, data: unknown) => axiosClient.put(`/invoices/${id}`, data),
+  setPaymentStatus: (id: string, paymentStatus: 'paid' | 'unpaid') =>
+    axiosClient.patch(`/invoices/${id}/payment-status`, { paymentStatus }),
 
   issue: (id: string) => axiosClient.post(`/invoices/${id}/issue`),
   cancel: (id: string, reason: string) =>
