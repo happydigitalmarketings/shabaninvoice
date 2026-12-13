@@ -1,4 +1,6 @@
 // Invoice types
+import type { CustomerType } from './customer.types';
+
 export interface Address {
   line1: string;
   line2?: string;
@@ -67,6 +69,7 @@ export interface Invoice {
   customerId?: string;
   customer: {
     name: string;
+    customerType?: CustomerType;
     branch?: string;
     gstin?: string;
     phone?: string;
@@ -109,6 +112,7 @@ export interface InvoiceFormData {
   dueDate?: string;
   customerId?: string;
   customerName: string;
+  customerType?: CustomerType;
   customerGstin?: string;
   customerPhone?: string;
   customerEmail?: string;

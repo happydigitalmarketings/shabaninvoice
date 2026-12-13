@@ -1,4 +1,5 @@
 const Customer = require('../models/Customer');
+const { normalizeCustomerType } = require('../constants/customerTypes');
 
 // GET /api/customers
 const getAll = async (req, res) => {
@@ -39,10 +40,10 @@ const getInvoices = async (req, res) => {
 // POST /api/customers
 const create = async (req, res) => {
   try {
-    const payload = { ...req.body };
-    if (!payload.customerType) {
-      delete payload.customerType;
-    }
+    const payload = {
+      ...req.body,
+      customerType: normalizeCustomerType(req.body.customerType),
+    };
     const customer = await Customer.create(payload);
     res.status(201).json(customer);
   } catch (err) {
@@ -54,8 +55,8 @@ const create = async (req, res) => {
 const update = async (req, res) => {
   try {
     const payload = { ...req.body };
-    if (payload.customerType === '') {
-      payload.customerType = 'Customer';
+    if (payload.customerType !== undefined) {
+      payload.customerType = normalizeCustomerType(payload.customerType);
     }
     const customer = await Customer.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true });
     if (!customer) return res.status(404).json({ message: 'Customer not found' });

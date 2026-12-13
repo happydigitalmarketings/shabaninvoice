@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { CUSTOMER_TYPES } = require('../constants/customerTypes');
 
 const addressSchema = new mongoose.Schema(
   {
@@ -60,6 +61,7 @@ const paymentRecordSchema = new mongoose.Schema(
 const customerInfoSchema = new mongoose.Schema(
   {
     name:            { type: String },
+    customerType:    { type: String, enum: CUSTOMER_TYPES, default: 'Customer', trim: true },
     branch:          { type: String, trim: true },
     gstin:           { type: String },
     phone:           { type: String },

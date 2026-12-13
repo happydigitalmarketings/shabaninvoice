@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { invoicesApi } from '../../api/invoices.api';
 import { customersApi } from '../../api/customers.api';
-import type { Customer } from '../../types/customer.types';
+import { CUSTOMER_TYPES, type Customer, type CustomerType } from '../../types/customer.types';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 
@@ -49,6 +49,7 @@ const UploadInvoicePdfModal: React.FC<UploadInvoicePdfModalProps> = ({
   const [invNumber, setInvNumber] = useState('');
   const [invDate, setInvDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [custName, setCustName] = useState('');
+  const [custType, setCustType] = useState<CustomerType>('Customer');
   const [branch, setBranch] = useState('');
   const [custGstin, setCustGstin] = useState('');
   const [custPhone, setCustPhone] = useState('');
@@ -180,6 +181,7 @@ const UploadInvoicePdfModal: React.FC<UploadInvoicePdfModalProps> = ({
 
   const handleSelectCustomer = (c: Customer) => {
     setCustName(c.name);
+    setCustType(c.customerType || 'Customer');
     let b = c.branch || '';
     if (/address as per invoice/i.test(b)) b = '';
     if (!b) b = c.billingAddress?.city || '';
@@ -207,6 +209,7 @@ const UploadInvoicePdfModal: React.FC<UploadInvoicePdfModalProps> = ({
       if (invNumber.trim()) formData.append('invoiceNumber', invNumber.trim());
       formData.append('invoiceDate', invDate);
       formData.append('customerName', custName.trim() || 'Walk-in Customer');
+      formData.append('customerType', custType);
       if (branch.trim()) formData.append('branch', branch.trim());
       if (custGstin.trim()) formData.append('customerGstin', custGstin.trim());
       if (custPhone.trim()) formData.append('customerPhone', custPhone.trim());
@@ -475,7 +478,22 @@ const UploadInvoicePdfModal: React.FC<UploadInvoicePdfModalProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 'var(--space-3)' }}>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label" style={{ fontSize: 'var(--text-xs)' }}>
+                    Customer Type
+                  </label>
+                  <select
+                    className="form-select"
+                    value={custType}
+                    onChange={(e) => setCustType(e.target.value as CustomerType)}
+                  >
+                    {CUSTOMER_TYPES.map((type) => (
+                      <option key={type} value={type}>{type}</option>
+                    ))}
+                  </select>
+                </div>
+
                 <div className="form-group" style={{ margin: 0 }}>
                   <label className="form-label" style={{ fontSize: 'var(--text-xs)' }}>
                     GSTIN <span style={{ color: 'var(--color-text-muted)', fontSize: '11px' }}>(Optional)</span>

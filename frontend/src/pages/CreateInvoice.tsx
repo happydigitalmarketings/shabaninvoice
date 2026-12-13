@@ -5,7 +5,7 @@ import { invoicesApi } from '../api/invoices.api';
 import { productsApi } from '../api/products.api';
 import { customersApi } from '../api/customers.api';
 import type { Product } from '../types/product.types';
-import type { Customer } from '../types/customer.types';
+import { CUSTOMER_TYPES, type Customer, type CustomerType } from '../types/customer.types';
 import type { InvoiceItem } from '../types/invoice.types';
 import { calculateLineItem, calculateInvoiceTotals } from '../utils/gst.utils';
 import { amountToWords } from '../utils/numberToWords';
@@ -67,6 +67,7 @@ const CreateInvoice: React.FC = () => {
 
   // Customer form (manual entry)
   const [custName, setCustName] = useState('');
+  const [custType, setCustType] = useState<CustomerType>('Customer');
   const [custBranch, setCustBranch] = useState('');
   const [custGstin, setCustGstin] = useState('');
   const [custPhone, setCustPhone] = useState('');
@@ -129,6 +130,7 @@ const CreateInvoice: React.FC = () => {
       setIsInterState(inv.isInterState || false);
       setNotes(inv.notes || '');
       setCustName(inv.customer?.name || '');
+      setCustType(inv.customer?.customerType || 'Customer');
       setCustGstin(inv.customer?.gstin || '');
       setCustPhone(inv.customer?.phone || '');
       setCustState(inv.customer?.state || 'Tamil Nadu');
@@ -156,6 +158,7 @@ const CreateInvoice: React.FC = () => {
   const applyCustomer = (c: Customer) => {
     setSelectedCust(c);
     setCustName(c.name);
+    setCustType(c.customerType || 'Customer');
     let b = c.branch || '';
     if (/address as per invoice/i.test(b)) b = '';
     if (!b) b = c.billingAddress?.city || '';
@@ -265,6 +268,7 @@ const CreateInvoice: React.FC = () => {
       customerId: selectedCust?._id,
       customer: {
         name: custName,
+        customerType: custType,
         branch: custBranch,
         gstin: custGstin,
         phone: custPhone,
@@ -405,6 +409,19 @@ const CreateInvoice: React.FC = () => {
             <div className="form-group">
               <label className="form-label">Customer / Business Name <span className="required">*</span></label>
               <input id="cust-name" className="form-input" value={custName} onChange={e => setCustName(e.target.value)} placeholder="Customer or Business Name" />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Customer Type</label>
+              <select
+                id="cust-type"
+                className="form-select"
+                value={custType}
+                onChange={e => setCustType(e.target.value as CustomerType)}
+              >
+                {CUSTOMER_TYPES.map(type => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
             </div>
             <div className="form-group">
               <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

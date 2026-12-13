@@ -4,6 +4,7 @@ const fs       = require('fs');
 const path     = require('path');
 const zlib     = require('zlib');
 const { uploadPdfBuffer, deletePdfFromGridFs } = require('../utils/gridfs');
+const { normalizeCustomerType } = require('../constants/customerTypes');
 
 const cleanupAttachmentFiles = async (pdfAttachment) => {
   if (!pdfAttachment) return;
@@ -591,6 +592,9 @@ const create = async (req, res) => {
       if (!req.body.customer) req.body.customer = {};
       req.body.customer.branch = branchName;
     }
+    if (req.body.customer) {
+      req.body.customer.customerType = normalizeCustomerType(req.body.customer.customerType);
+    }
     const grandTotal = Math.max(0, Number(req.body.grandTotal) || 0);
     const markedPaid =
       req.body.paymentStatus === 'paid' ||
@@ -644,6 +648,9 @@ const update = async (req, res) => {
       req.body.branch = branchName;
       if (!req.body.customer) req.body.customer = existing.customer || {};
       req.body.customer.branch = branchName;
+    }
+    if (req.body.customer && req.body.customer.customerType !== undefined) {
+      req.body.customer.customerType = normalizeCustomerType(req.body.customer.customerType);
     }
 
     if (req.body.paymentTerms && req.body.paymentTerms.toLowerCase() === 'paid') {
@@ -932,6 +939,7 @@ const createWithPdf = async (req, res) => {
       invoiceDate,
       branch,
       customerName,
+      customerType,
       customerGstin,
       customerPhone,
       customerAddress,
@@ -1009,12 +1017,15 @@ const createWithPdf = async (req, res) => {
       });
     }
 
+    const resolvedCustomerType = normalizeCustomerType(customerType);
+
     // Upsert customer if not existing
     let customerDoc = await Customer.findOne({ name: new RegExp(`^${finalCustName}$`, 'i') });
     if (!customerDoc) {
       try {
         customerDoc = await Customer.create({
           name: finalCustName,
+          customerType: resolvedCustomerType,
           branch: finalBranch,
           gstin: finalGstin,
           phone: customerPhone?.trim() || '',
@@ -1042,6 +1053,7 @@ const createWithPdf = async (req, res) => {
       customerId: customerDoc?._id,
       customer: {
         name: finalCustName,
+        customerType: customerType ? resolvedCustomerType : (customerDoc?.customerType || 'Customer'),
         branch: finalBranch || customerDoc?.branch || '',
         gstin: finalGstin || (customerDoc?.gstin || ''),
         phone: customerPhone ? customerPhone.trim() : (customerDoc?.phone || ''),

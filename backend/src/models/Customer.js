@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { CUSTOMER_TYPES } = require('../constants/customerTypes');
 
 const addressSchema = new mongoose.Schema(
   {
@@ -11,8 +12,6 @@ const addressSchema = new mongoose.Schema(
   },
   { _id: false }
 );
-
-const CUSTOMER_TYPES = ['Customer', 'Store', 'Reseller (Wholesale / Distributor)'];
 
 const customerSchema = new mongoose.Schema(
   {
