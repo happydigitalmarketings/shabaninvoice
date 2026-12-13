@@ -5,6 +5,7 @@ import { invoicesApi } from '../api/invoices.api';
 import { formatCurrency } from '../utils/formatCurrency';
 import { safeFormatDate, formatInvoicePdfName } from '../utils/date.utils';
 import { resolveBackendAssetUrl } from '../utils/apiUrl';
+import type { CustomerType } from '../types/customer.types';
 import toast from 'react-hot-toast';
 import DateWiseDownloadModal from '../components/invoice/DateWiseDownloadModal';
 import UploadInvoicePdfModal from '../components/invoice/UploadInvoicePdfModal';
@@ -16,6 +17,7 @@ interface InvoiceSummary {
   branch?: string;
   customer: {
     name: string;
+    customerType?: CustomerType;
     branch?: string;
     billingAddress?: { line1?: string; city?: string; state?: string };
   };
@@ -302,6 +304,7 @@ const Invoices: React.FC = () => {
                 <tr>
                   <th>Invoice #</th>
                   <th>Customer</th>
+                  <th>Customer Type</th>
                   <th>Branch</th>
                   <th>Date</th>
                   <th>Amount</th>
@@ -344,6 +347,25 @@ const Invoices: React.FC = () => {
                       </td>
                       <td style={{ fontWeight: 500 }}>
                         <div>{inv.customer?.name || '—'}</div>
+                      </td>
+                      <td>
+                        {(() => {
+                          const cType = inv.customer?.customerType || 'Customer';
+                          const badgeClass =
+                            cType === 'Store'
+                              ? 'badge-issued'
+                              : cType === 'Reseller (Wholesale / Distributor)'
+                                ? 'badge-partial'
+                                : 'badge-draft';
+                          return (
+                            <span
+                              className={`badge ${badgeClass}`}
+                              style={{ fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap' }}
+                            >
+                              {cType}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td>
                         {branchName ? (
