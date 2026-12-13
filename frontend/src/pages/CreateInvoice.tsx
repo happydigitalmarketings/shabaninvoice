@@ -391,7 +391,7 @@ const CreateInvoice: React.FC = () => {
                   >
                     <div style={{ fontWeight: 600 }}>{c.name}</div>
                     <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-                      {c.billingAddress?.city} {c.gstin ? `• GSTIN: ${c.gstin}` : ''}
+                      {[c.customerType || 'Customer', c.billingAddress?.city, c.gstin ? `GSTIN: ${c.gstin}` : ''].filter(Boolean).join(' • ')}
                     </div>
                   </div>
                 ))}

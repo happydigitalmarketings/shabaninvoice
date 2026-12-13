@@ -1,3 +1,11 @@
+export const CUSTOMER_TYPES = [
+  'Customer',
+  'Store',
+  'Reseller (Wholesale / Distributor)',
+] as const;
+
+export type CustomerType = (typeof CUSTOMER_TYPES)[number];
+
 export interface Address {
   line1: string;
   line2?: string;
@@ -10,6 +18,7 @@ export interface Address {
 export interface Customer {
   _id?: string;
   name: string;
+  customerType?: CustomerType;
   branch?: string;
   gstin?: string;
   phone?: string;
@@ -23,6 +32,7 @@ export interface Customer {
 
 export interface CustomerFormData {
   name: string;
+  customerType?: CustomerType;
   branch?: string;
   gstin?: string;
   phone?: string;

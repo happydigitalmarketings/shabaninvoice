@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Plus, Search, Edit, Trash2, Users, FileText } from 'lucide-react';
 import { customersApi } from '../api/customers.api';
-import type { Customer } from '../types/customer.types';
+import { CUSTOMER_TYPES, type Customer, type CustomerType } from '../types/customer.types';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
@@ -26,7 +26,7 @@ const STATE_CODES: Record<string, string> = {
 };
 
 const emptyForm = (): Omit<Customer, '_id' | 'createdAt' | 'updatedAt'> => ({
-  name: '', branch: '', gstin: '', phone: '', email: '',
+  name: '', customerType: 'Customer', branch: '', gstin: '', phone: '', email: '',
   sameAsBilling: true,
   billingAddress: { line1: '', line2: '', city: '', state: 'Tamil Nadu', stateCode: '33', pincode: '' },
 });
@@ -64,6 +64,7 @@ const Customers: React.FC = () => {
     if (/address as per invoice/i.test(b)) b = '';
     setForm({
       name:           c.name,
+      customerType:   c.customerType || 'Customer',
       branch:         b,
       gstin:          c.gstin || '',
       phone:          c.phone || '',
@@ -161,6 +162,7 @@ const Customers: React.FC = () => {
               <thead>
                 <tr>
                   <th>Name</th>
+                  <th>Type</th>
                   <th>Branch</th>
                   <th>GSTIN</th>
                   <th>Phone</th>
@@ -173,6 +175,11 @@ const Customers: React.FC = () => {
                 {customers.map(c => (
                   <tr key={c._id}>
                     <td style={{ fontWeight: 600 }}>{c.name}</td>
+                    <td>
+                      <span className="badge badge-issued" style={{ fontSize: '11px', fontWeight: 600 }}>
+                        {c.customerType || 'Customer'}
+                      </span>
+                    </td>
                     <td>
                       <span className="badge badge-secondary" style={{ fontSize: '11px', fontWeight: 600 }}>
                         {(!/address as per invoice/i.test(c.branch || '') && c.branch) || c.billingAddress?.city || '—'}
@@ -215,6 +222,19 @@ const Customers: React.FC = () => {
                 <div className="form-group">
                   <label className="form-label">Name <span className="required">*</span></label>
                   <input className="form-input" value={form.name} onChange={e => setField('name', e.target.value)} placeholder="Business or person name" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Customer Type</label>
+                  <select
+                    id="customer-type-select"
+                    className="form-select"
+                    value={form.customerType || 'Customer'}
+                    onChange={e => setField('customerType', e.target.value as CustomerType)}
+                  >
+                    {CUSTOMER_TYPES.map(type => (
+                      <option key={type} value={type}>{type}</option>
+                    ))}
+                  </select>
                 </div>
                 <div className="form-group">
                   <label className="form-label">Branch / Location</label>

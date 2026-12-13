@@ -39,7 +39,11 @@ const getInvoices = async (req, res) => {
 // POST /api/customers
 const create = async (req, res) => {
   try {
-    const customer = await Customer.create(req.body);
+    const payload = { ...req.body };
+    if (!payload.customerType) {
+      delete payload.customerType;
+    }
+    const customer = await Customer.create(payload);
     res.status(201).json(customer);
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -49,7 +53,11 @@ const create = async (req, res) => {
 // PUT /api/customers/:id
 const update = async (req, res) => {
   try {
-    const customer = await Customer.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+    const payload = { ...req.body };
+    if (payload.customerType === '') {
+      payload.customerType = 'Customer';
+    }
+    const customer = await Customer.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true });
     if (!customer) return res.status(404).json({ message: 'Customer not found' });
     res.json(customer);
   } catch (err) {
