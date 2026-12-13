@@ -36,7 +36,7 @@ const TYPE_META: Record<CustomerType, { plural: string; singular: string; subtit
 };
 
 const emptyForm = (defaultType: CustomerType = 'Customer'): Omit<Customer, '_id' | 'createdAt' | 'updatedAt'> => ({
-  name: '', customerType: defaultType, branch: '', gstin: '', phone: '', email: '',
+  name: '', customerType: defaultType, sellingPrice: null, branch: '', gstin: '', phone: '', email: '',
   sameAsBilling: true,
   billingAddress: { line1: '', line2: '', city: '', state: 'Tamil Nadu', stateCode: '33', pincode: '' },
 });
@@ -57,12 +57,20 @@ const Customers: React.FC<CustomersProps> = ({ filterType = 'Customer' }) => {
   const [form, setForm]           = useState(() => emptyForm(filterType));
   const [saving, setSaving]       = useState(false);
   const [deleteId, setDeleteId]   = useState<string | null>(null);
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
 
   const fetchCustomers = useCallback(async () => {
     setLoading(true);
     try {
       const res = await customersApi.getAll(search || undefined, filterType);
-      setCustomers(res.data || []);
+      const list: Customer[] = res.data || [];
+      setCustomers(list);
+      const drafts: Record<string, string> = {};
+      list.forEach(c => {
+        if (c._id) drafts[c._id] = c.sellingPrice != null ? String(c.sellingPrice) : '';
+      });
+      setPriceDrafts(drafts);
     } catch { toast.error(`Could not load ${meta.subtitle}`); }
     finally { setLoading(false); }
   }, [search, filterType, meta.subtitle]);
@@ -82,6 +90,7 @@ const Customers: React.FC<CustomersProps> = ({ filterType = 'Customer' }) => {
     setForm({
       name:           c.name,
       customerType:   c.customerType || 'Customer',
+      sellingPrice:   c.sellingPrice ?? null,
       branch:         b,
       gstin:          c.gstin || '',
       phone:          c.phone || '',
@@ -136,6 +145,42 @@ const Customers: React.FC<CustomersProps> = ({ filterType = 'Customer' }) => {
     setBillingField('stateCode', STATE_CODES[state] || '');
   };
 
+  const handleInlinePriceSave = async (c: Customer) => {
+    if (!c._id) return;
+    const raw = (priceDrafts[c._id] ?? '').trim();
+    const nextPrice = raw === '' ? null : Number(raw);
+    if (nextPrice !== null && (!Number.isFinite(nextPrice) || nextPrice < 0)) {
+      toast.error('Selling price must be 0 or greater');
+      setPriceDrafts(prev => ({
+        ...prev,
+        [c._id!]: c.sellingPrice != null ? String(c.sellingPrice) : '',
+      }));
+      return;
+    }
+
+    const prevPrice = c.sellingPrice ?? null;
+    if (nextPrice === prevPrice) return;
+
+    try {
+      setSavingPriceId(c._id);
+      await customersApi.update(c._id, { sellingPrice: nextPrice });
+      setCustomers(prev =>
+        prev.map(item => (item._id === c._id ? { ...item, sellingPrice: nextPrice } : item))
+      );
+      toast.success(
+        nextPrice != null ? `Selling price updated to ₹${nextPrice}` : 'Selling price cleared'
+      );
+    } catch {
+      toast.error('Could not update selling price');
+      setPriceDrafts(prev => ({
+        ...prev,
+        [c._id!]: prevPrice != null ? String(prevPrice) : '',
+      }));
+    } finally {
+      setSavingPriceId(null);
+    }
+  };
+
   return (
     <div>
       <div className="page-header">
@@ -180,6 +225,7 @@ const Customers: React.FC<CustomersProps> = ({ filterType = 'Customer' }) => {
                 <tr>
                   <th>Name</th>
                   <th>Type</th>
+                  <th>Selling Price (₹)</th>
                   <th>Branch</th>
                   <th>GSTIN</th>
                   <th>Phone</th>
@@ -196,6 +242,33 @@ const Customers: React.FC<CustomersProps> = ({ filterType = 'Customer' }) => {
                       <span className="badge badge-issued" style={{ fontSize: '11px', fontWeight: 600 }}>
                         {c.customerType || 'Customer'}
                       </span>
+                    </td>
+                    <td>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <span style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-xs)' }}>₹</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step={0.01}
+                          aria-label={`Selling price for ${c.name}`}
+                          className="form-input"
+                          style={{ width: 92, padding: '4px 8px', fontSize: 'var(--text-xs)' }}
+                          placeholder="Default"
+                          disabled={savingPriceId === c._id}
+                          value={c._id ? (priceDrafts[c._id] ?? '') : ''}
+                          onChange={e => {
+                            if (!c._id) return;
+                            const val = e.target.value;
+                            setPriceDrafts(prev => ({ ...prev, [c._id!]: val }));
+                          }}
+                          onBlur={() => handleInlinePriceSave(c)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') {
+                              e.currentTarget.blur();
+                            }
+                          }}
+                        />
+                      </div>
                     </td>
                     <td>
                       <span className="badge badge-secondary" style={{ fontSize: '11px', fontWeight: 600 }}>
@@ -268,6 +341,21 @@ const Customers: React.FC<CustomersProps> = ({ filterType = 'Customer' }) => {
                 <div className="form-group">
                   <label className="form-label">Email</label>
                   <input type="email" className="form-input" value={form.email || ''} onChange={e => setField('email', e.target.value)} placeholder="customer@email.com" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Selling Price (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={0.01}
+                    className="form-input"
+                    value={form.sellingPrice ?? ''}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setForm(f => ({ ...f, sellingPrice: val === '' ? null : parseFloat(val) }));
+                    }}
+                    placeholder="e.g. 90, 54, 75 (optional)"
+                  />
                 </div>
               </div>
 

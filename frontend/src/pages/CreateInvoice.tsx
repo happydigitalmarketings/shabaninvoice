@@ -181,7 +181,15 @@ const CreateInvoice: React.FC = () => {
       setBillCity('');
       setBillPincode('');
     }
-    setIsInterState((c.billingAddress?.state || 'Tamil Nadu') !== 'Tamil Nadu');
+    const nextInterState = (c.billingAddress?.state || 'Tamil Nadu') !== 'Tamil Nadu';
+    setIsInterState(nextInterState);
+    if (c.sellingPrice != null && c.sellingPrice > 0) {
+      const customPrice = c.sellingPrice;
+      setItems(prev => prev.map(item =>
+        calculateLineItem({ ...item, unitRate: customPrice }, nextInterState) as InvoiceItem
+      ));
+      toast.success(`Applied ₹${customPrice} pricing for ${c.name}`);
+    }
     setShowCustDrop(false);
     setCustSearch('');
   };
@@ -196,6 +204,9 @@ const CreateInvoice: React.FC = () => {
   }, [isInterState]);
 
   const applyProduct = (index: number, product: Product) => {
+    const storeRate = selectedCust?.sellingPrice != null && selectedCust.sellingPrice > 0
+      ? selectedCust.sellingPrice
+      : product.unitPrice;
     setItems(prev => {
       const updated = [...prev];
       const item: InvoiceItem = {
@@ -204,7 +215,7 @@ const CreateInvoice: React.FC = () => {
         productName: product.name,
         hsnSac: product.hsnSac === '1902' || !product.hsnSac ? '19023010' : product.hsnSac,
         unit: product.unit,
-        unitRate: product.unitPrice,
+        unitRate: storeRate,
         cgstRate: product.cgstRate,
         sgstRate: product.sgstRate,
         igstRate: product.igstRate,
@@ -214,10 +225,15 @@ const CreateInvoice: React.FC = () => {
     });
   };
 
-  const addRow = () => setItems(prev => [
-    ...prev,
-    { ...emptyItem(), srNo: prev.length + 1, hsnSac: '19023010' },
-  ]);
+  const addRow = () => {
+    const defaultRate = selectedCust?.sellingPrice != null && selectedCust.sellingPrice > 0
+      ? selectedCust.sellingPrice
+      : 0;
+    setItems(prev => [
+      ...prev,
+      { ...emptyItem(), srNo: prev.length + 1, hsnSac: '19023010', unitRate: defaultRate },
+    ]);
+  };
 
   const removeRow = (i: number) => {
     if (items.length === 1) return;
@@ -395,7 +411,12 @@ const CreateInvoice: React.FC = () => {
                   >
                     <div style={{ fontWeight: 600 }}>{c.name}</div>
                     <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-                      {[c.customerType || 'Customer', c.billingAddress?.city, c.gstin ? `GSTIN: ${c.gstin}` : ''].filter(Boolean).join(' • ')}
+                      {[
+                        c.customerType || 'Customer',
+                        c.sellingPrice != null && c.sellingPrice > 0 ? `₹${c.sellingPrice}` : '',
+                        c.billingAddress?.city,
+                        c.gstin ? `GSTIN: ${c.gstin}` : '',
+                      ].filter(Boolean).join(' • ')}
                     </div>
                   </div>
                 ))}
@@ -562,7 +583,14 @@ const CreateInvoice: React.FC = () => {
         {/* ── Line Items ── */}
         <div className="card">
           <div className="card-header">
-            <h2 className="card-title">Products / Items</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+              <h2 className="card-title">Products / Items</h2>
+              {selectedCust?.sellingPrice != null && selectedCust.sellingPrice > 0 && (
+                <span className="badge badge-issued" style={{ fontSize: '11px', fontWeight: 600 }}>
+                  Store Pricing: ₹{selectedCust.sellingPrice} / unit
+                </span>
+              )}
+            </div>
             <button className="btn btn-secondary btn-sm" onClick={addRow}>
               <Plus size={14} /> Add Row
             </button>
