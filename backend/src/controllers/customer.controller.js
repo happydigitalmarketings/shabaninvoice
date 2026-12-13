@@ -1,13 +1,40 @@
 const Customer = require('../models/Customer');
+const Invoice = require('../models/Invoice');
 const { normalizeCustomerType } = require('../constants/customerTypes');
 
 // GET /api/customers
 const getAll = async (req, res) => {
   try {
-    const { search } = req.query;
-    const query = search
-      ? { $or: [{ name: new RegExp(search, 'i') }, { phone: new RegExp(search, 'i') }, { email: new RegExp(search, 'i') }] }
-      : {};
+    const { search, customerType } = req.query;
+    const conditions = [];
+
+    if (search) {
+      conditions.push({
+        $or: [
+          { name: new RegExp(search, 'i') },
+          { phone: new RegExp(search, 'i') },
+          { email: new RegExp(search, 'i') },
+          { gstin: new RegExp(search, 'i') },
+        ],
+      });
+    }
+
+    if (customerType) {
+      if (customerType === 'Customer') {
+        conditions.push({
+          $or: [
+            { customerType: 'Customer' },
+            { customerType: { $exists: false } },
+            { customerType: null },
+            { customerType: '' },
+          ],
+        });
+      } else {
+        conditions.push({ customerType });
+      }
+    }
+
+    const query = conditions.length > 1 ? { $and: conditions } : (conditions[0] || {});
     const customers = await Customer.find(query).sort({ createdAt: -1 });
     res.json(customers);
   } catch (err) {
@@ -60,6 +87,12 @@ const update = async (req, res) => {
     }
     const customer = await Customer.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true });
     if (!customer) return res.status(404).json({ message: 'Customer not found' });
+    if (payload.customerType !== undefined) {
+      await Invoice.updateMany(
+        { customerId: customer._id },
+        { $set: { 'customer.customerType': customer.customerType } }
+      );
+    }
     res.json(customer);
   } catch (err) {
     res.status(400).json({ message: err.message });

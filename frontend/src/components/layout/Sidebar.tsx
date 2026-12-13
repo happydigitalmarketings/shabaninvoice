@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  LayoutDashboard, FileText, Plus, Users, Package,
+  LayoutDashboard, FileText, Plus, Users, Store, Briefcase, Package,
   BarChart3, Settings, LogOut, ChefHat, DownloadCloud,
   Sun, Moon,
 } from 'lucide-react';
@@ -17,13 +17,15 @@ interface SidebarProps {
 }
 
 const navItems = [
-  { to: '/',         icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/invoices', icon: FileText,        label: 'Invoices' },
-  { to: '/invoices/new', icon: Plus,        label: 'New Invoice' },
-  { to: '/customers',icon: Users,           label: 'Customers' },
-  { to: '/products', icon: Package,         label: 'Products' },
-  { to: '/reports',  icon: BarChart3,       label: 'Reports' },
-  { to: '/settings', icon: Settings,        label: 'Settings' },
+  { to: '/',             icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/invoices',     icon: FileText,        label: 'Invoices' },
+  { to: '/invoices/new', icon: Plus,            label: 'New Invoice' },
+  { to: '/customers',    icon: Users,           label: 'Customers' },
+  { to: '/resellers',    icon: Briefcase,       label: 'Resellers' },
+  { to: '/stores',       icon: Store,           label: 'Stores' },
+  { to: '/products',     icon: Package,         label: 'Products' },
+  { to: '/reports',      icon: BarChart3,       label: 'Reports' },
+  { to: '/settings',     icon: Settings,        label: 'Settings' },
 ];
 
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {

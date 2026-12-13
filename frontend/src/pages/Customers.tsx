@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Search, Edit, Trash2, Users, FileText } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, Users, Store, Briefcase, FileText } from 'lucide-react';
 import { customersApi } from '../api/customers.api';
 import { CUSTOMER_TYPES, type Customer, type CustomerType } from '../types/customer.types';
 import { Link } from 'react-router-dom';
@@ -25,36 +25,53 @@ const STATE_CODES: Record<string, string> = {
   'Jammu & Kashmir':'01','Ladakh':'38','Chandigarh':'04','Puducherry':'34',
 };
 
-const emptyForm = (): Omit<Customer, '_id' | 'createdAt' | 'updatedAt'> => ({
-  name: '', customerType: 'Customer', branch: '', gstin: '', phone: '', email: '',
+const TYPE_META: Record<CustomerType, { plural: string; singular: string; subtitle: string }> = {
+  Customer: { plural: 'Customers', singular: 'Customer', subtitle: 'customers' },
+  Store: { plural: 'Stores', singular: 'Store', subtitle: 'stores' },
+  'Reseller (Wholesale / Distributor)': {
+    plural: 'Resellers',
+    singular: 'Reseller',
+    subtitle: 'resellers (wholesale / distributor)',
+  },
+};
+
+const emptyForm = (defaultType: CustomerType = 'Customer'): Omit<Customer, '_id' | 'createdAt' | 'updatedAt'> => ({
+  name: '', customerType: defaultType, branch: '', gstin: '', phone: '', email: '',
   sameAsBilling: true,
   billingAddress: { line1: '', line2: '', city: '', state: 'Tamil Nadu', stateCode: '33', pincode: '' },
 });
 
-const Customers: React.FC = () => {
+interface CustomersProps {
+  filterType?: CustomerType;
+}
+
+const Customers: React.FC<CustomersProps> = ({ filterType = 'Customer' }) => {
+  const meta = TYPE_META[filterType];
+  const EmptyIcon = filterType === 'Store' ? Store : filterType === 'Reseller (Wholesale / Distributor)' ? Briefcase : Users;
+
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [search, setSearch]       = useState('');
   const [loading, setLoading]     = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing]     = useState<Customer | null>(null);
-  const [form, setForm]           = useState(emptyForm());
+  const [form, setForm]           = useState(() => emptyForm(filterType));
   const [saving, setSaving]       = useState(false);
   const [deleteId, setDeleteId]   = useState<string | null>(null);
 
   const fetchCustomers = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await customersApi.getAll(search || undefined);
+      const res = await customersApi.getAll(search || undefined, filterType);
       setCustomers(res.data || []);
-    } catch { toast.error('Could not load customers'); }
+    } catch { toast.error(`Could not load ${meta.subtitle}`); }
     finally { setLoading(false); }
-  }, [search]);
+  }, [search, filterType, meta.subtitle]);
 
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
 
   const openNew = () => {
     setEditing(null);
-    setForm(emptyForm());
+    setForm(emptyForm(filterType));
     setShowModal(true);
   };
 
@@ -77,19 +94,19 @@ const Customers: React.FC = () => {
   };
 
   const handleSave = async () => {
-    if (!form.name.trim()) { toast.error('Customer name is required'); return; }
+    if (!form.name.trim()) { toast.error(`${meta.singular} name is required`); return; }
     try {
       setSaving(true);
       if (editing?._id) {
         await customersApi.update(editing._id, form);
-        toast.success('Customer updated!');
+        toast.success(`${meta.singular} updated!`);
       } else {
         await customersApi.create(form);
-        toast.success('Customer added!');
+        toast.success(`${meta.singular} added!`);
       }
       setShowModal(false);
       fetchCustomers();
-    } catch { toast.error('Could not save customer'); }
+    } catch { toast.error(`Could not save ${meta.singular.toLowerCase()}`); }
     finally { setSaving(false); }
   };
 
@@ -97,10 +114,10 @@ const Customers: React.FC = () => {
     if (!deleteId) return;
     try {
       await customersApi.delete(deleteId);
-      toast.success('Customer deleted');
+      toast.success(`${meta.singular} deleted`);
       setDeleteId(null);
       fetchCustomers();
-    } catch { toast.error('Could not delete customer'); }
+    } catch { toast.error(`Could not delete ${meta.singular.toLowerCase()}`); }
   };
 
   const setField = (field: string, value: string) => {
@@ -123,12 +140,12 @@ const Customers: React.FC = () => {
     <div>
       <div className="page-header">
         <div className="page-header-left">
-          <h1 className="page-title">Customers</h1>
-          <p className="page-subtitle">{customers.length} customers</p>
+          <h1 className="page-title">{meta.plural}</h1>
+          <p className="page-subtitle">{customers.length} {meta.subtitle}</p>
         </div>
         <div className="page-actions">
           <button id="add-customer-btn" className="btn btn-primary" onClick={openNew}>
-            <Plus size={16} /> Add Customer
+            <Plus size={16} /> Add {meta.singular}
           </button>
         </div>
       </div>
@@ -150,10 +167,10 @@ const Customers: React.FC = () => {
           </div>
         ) : customers.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-icon"><Users size={28} color="var(--color-text-muted)" /></div>
-            <p className="empty-state-title">No customers found</p>
+            <div className="empty-state-icon"><EmptyIcon size={28} color="var(--color-text-muted)" /></div>
+            <p className="empty-state-title">No {meta.plural.toLowerCase()} found</p>
             <button className="btn btn-primary" style={{ marginTop: 'var(--space-4)' }} onClick={openNew}>
-              Add First Customer
+              Add First {meta.singular}
             </button>
           </div>
         ) : (
@@ -214,7 +231,7 @@ const Customers: React.FC = () => {
         <div className="modal-overlay">
           <div className="modal modal-lg">
             <div className="modal-header">
-              <h3 className="modal-title">{editing ? 'Edit Customer' : 'Add Customer'}</h3>
+              <h3 className="modal-title">{editing ? `Edit ${meta.singular}` : `Add ${meta.singular}`}</h3>
               <button className="btn btn-ghost btn-icon" onClick={() => setShowModal(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
@@ -283,7 +300,7 @@ const Customers: React.FC = () => {
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
               <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-                {saving ? 'Saving...' : editing ? 'Update' : 'Add Customer'}
+                {saving ? 'Saving...' : editing ? 'Update' : `Add ${meta.singular}`}
               </button>
             </div>
           </div>
@@ -295,7 +312,7 @@ const Customers: React.FC = () => {
         <div className="modal-overlay">
           <div className="modal">
             <div className="modal-header">
-              <h3 className="modal-title">Delete Customer</h3>
+              <h3 className="modal-title">Delete {meta.singular}</h3>
               <button className="btn btn-ghost btn-icon" onClick={() => setDeleteId(null)}>✕</button>
             </div>
             <div className="modal-body">

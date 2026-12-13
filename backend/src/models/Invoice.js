@@ -61,7 +61,7 @@ const paymentRecordSchema = new mongoose.Schema(
 const customerInfoSchema = new mongoose.Schema(
   {
     name:            { type: String },
-    customerType:    { type: String, enum: CUSTOMER_TYPES, default: 'Customer', trim: true },
+    customerType:    { type: String, enum: CUSTOMER_TYPES, trim: true },
     branch:          { type: String, trim: true },
     gstin:           { type: String },
     phone:           { type: String },

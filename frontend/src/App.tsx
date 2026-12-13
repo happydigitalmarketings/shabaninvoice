@@ -27,6 +27,8 @@ const PAGE_TITLES: Record<string, string> = {
   '/invoices':       'Invoices',
   '/invoices/new':   'New Invoice',
   '/customers':      'Customers',
+  '/resellers':      'Resellers',
+  '/stores':         'Stores',
   '/products':       'Products',
   '/reports':        'Reports',
   '/settings':       'Settings',
@@ -62,7 +64,9 @@ const AppShell: React.FC = () => {
               <Route path="/invoices/new"   element={<CreateInvoice />} />
               <Route path="/invoices/:id"   element={<InvoiceDetail />} />
               <Route path="/invoices/:id/edit" element={<CreateInvoice />} />
-              <Route path="/customers"      element={<Customers />} />
+              <Route path="/customers"      element={<Customers key="Customer" filterType="Customer" />} />
+              <Route path="/resellers"      element={<Customers key="Reseller" filterType="Reseller (Wholesale / Distributor)" />} />
+              <Route path="/stores"         element={<Customers key="Store" filterType="Store" />} />
               <Route path="/products"       element={<Products />} />
               <Route path="/reports"        element={<Reports />} />
               <Route path="/settings"       element={<Settings />} />

@@ -1,9 +1,14 @@
 import axiosClient from './axiosClient';
-import type { Customer } from '../types/customer.types';
+import type { Customer, CustomerType } from '../types/customer.types';
 
 export const customersApi = {
-  getAll: (search?: string) =>
-    axiosClient.get('/customers', { params: { search } }),
+  getAll: (search?: string, customerType?: CustomerType) =>
+    axiosClient.get('/customers', {
+      params: {
+        ...(search ? { search } : {}),
+        ...(customerType ? { customerType } : {}),
+      },
+    }),
 
   getById: (id: string) => axiosClient.get(`/customers/${id}`),
 

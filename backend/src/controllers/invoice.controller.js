@@ -6,6 +6,50 @@ const zlib     = require('zlib');
 const { uploadPdfBuffer, deletePdfFromGridFs } = require('../utils/gridfs');
 const { normalizeCustomerType } = require('../constants/customerTypes');
 
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Finds or creates a Customer document matching an invoice's customer info,
+ * keeping customerType in sync across invoices and customer lists.
+ */
+const upsertCustomerFromInvoice = async (customerInfo, existingCustomerId) => {
+  const name = customerInfo?.name?.trim();
+  if (!name) return null;
+
+  const hasExplicitType = typeof customerInfo?.customerType === 'string' && customerInfo.customerType.trim() !== '';
+  const resolvedType = hasExplicitType ? normalizeCustomerType(customerInfo.customerType) : null;
+
+  try {
+    let customerDoc = existingCustomerId ? await Customer.findById(existingCustomerId) : null;
+    if (!customerDoc) {
+      customerDoc = await Customer.findOne({ name: new RegExp(`^${escapeRegex(name)}$`, 'i') });
+    }
+
+    if (customerDoc) {
+      if (resolvedType && customerDoc.customerType !== resolvedType) {
+        customerDoc.customerType = resolvedType;
+        await customerDoc.save();
+      }
+      return customerDoc;
+    }
+
+    return await Customer.create({
+      name,
+      customerType: resolvedType || 'Customer',
+      branch: customerInfo.branch?.trim() || '',
+      gstin: customerInfo.gstin?.trim() || '',
+      phone: customerInfo.phone?.trim() || '',
+      email: customerInfo.email?.trim() || '',
+      billingAddress: customerInfo.billingAddress,
+      shippingAddress: customerInfo.shippingAddress,
+      sameAsBilling: true,
+    });
+  } catch (e) {
+    console.warn('Customer upsert warning:', e.message);
+    return null;
+  }
+};
+
 const cleanupAttachmentFiles = async (pdfAttachment) => {
   if (!pdfAttachment) return;
   if (pdfAttachment.path && fs.existsSync(pdfAttachment.path)) {
@@ -593,7 +637,13 @@ const create = async (req, res) => {
       req.body.customer.branch = branchName;
     }
     if (req.body.customer) {
-      req.body.customer.customerType = normalizeCustomerType(req.body.customer.customerType);
+      const customerDoc = await upsertCustomerFromInvoice(req.body.customer, req.body.customerId);
+      if (customerDoc) {
+        req.body.customerId = customerDoc._id;
+        req.body.customer.customerType = customerDoc.customerType || normalizeCustomerType(req.body.customer.customerType);
+      } else {
+        req.body.customer.customerType = normalizeCustomerType(req.body.customer.customerType);
+      }
     }
     const grandTotal = Math.max(0, Number(req.body.grandTotal) || 0);
     const markedPaid =
@@ -649,8 +699,17 @@ const update = async (req, res) => {
       if (!req.body.customer) req.body.customer = existing.customer || {};
       req.body.customer.branch = branchName;
     }
-    if (req.body.customer && req.body.customer.customerType !== undefined) {
-      req.body.customer.customerType = normalizeCustomerType(req.body.customer.customerType);
+    if (req.body.customer) {
+      const customerDoc = await upsertCustomerFromInvoice(
+        req.body.customer,
+        req.body.customerId || existing.customerId
+      );
+      if (customerDoc) {
+        req.body.customerId = customerDoc._id;
+        req.body.customer.customerType = customerDoc.customerType || normalizeCustomerType(req.body.customer.customerType);
+      } else if (req.body.customer.customerType !== undefined) {
+        req.body.customer.customerType = normalizeCustomerType(req.body.customer.customerType);
+      }
     }
 
     if (req.body.paymentTerms && req.body.paymentTerms.toLowerCase() === 'paid') {
@@ -1017,30 +1076,23 @@ const createWithPdf = async (req, res) => {
       });
     }
 
-    const resolvedCustomerType = normalizeCustomerType(customerType);
+    const resolvedCustomerType = customerType ? normalizeCustomerType(customerType) : undefined;
 
     // Upsert customer if not existing
-    let customerDoc = await Customer.findOne({ name: new RegExp(`^${finalCustName}$`, 'i') });
-    if (!customerDoc) {
-      try {
-        customerDoc = await Customer.create({
-          name: finalCustName,
-          customerType: resolvedCustomerType,
-          branch: finalBranch,
-          gstin: finalGstin,
-          phone: customerPhone?.trim() || '',
-          billingAddress: {
-            line1: customerAddress?.trim() || '',
-            city: customerCity || 'Coimbatore',
-            state: customerState || 'Tamil Nadu',
-            stateCode: customerStateCode || '33',
-            pincode: customerPincode || '641024',
-          },
-        });
-      } catch (e) {
-        console.warn('Customer auto-create skipped:', e.message);
-      }
-    }
+    const customerDoc = await upsertCustomerFromInvoice({
+      name: finalCustName,
+      customerType: resolvedCustomerType,
+      branch: finalBranch,
+      gstin: finalGstin,
+      phone: customerPhone?.trim() || '',
+      billingAddress: {
+        line1: customerAddress?.trim() || '',
+        city: customerCity || 'Coimbatore',
+        state: customerState || 'Tamil Nadu',
+        stateCode: customerStateCode || '33',
+        pincode: customerPincode || '641024',
+      },
+    });
 
     const descriptivePdfName = formatAttachmentDisplayName(finalCustName, finalDate);
 
@@ -1053,7 +1105,7 @@ const createWithPdf = async (req, res) => {
       customerId: customerDoc?._id,
       customer: {
         name: finalCustName,
-        customerType: customerType ? resolvedCustomerType : (customerDoc?.customerType || 'Customer'),
+        customerType: resolvedCustomerType || customerDoc?.customerType || 'Customer',
         branch: finalBranch || customerDoc?.branch || '',
         gstin: finalGstin || (customerDoc?.gstin || ''),
         phone: customerPhone ? customerPhone.trim() : (customerDoc?.phone || ''),
