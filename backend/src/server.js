@@ -42,8 +42,8 @@ app.use(async (req, res, next) => {
   }
 });
 
-// Serve uploaded invoice PDFs from local disk first, then MongoDB GridFS
-app.get('/uploads/invoices/:filename', async (req, res, next) => {
+// Serve uploaded PDFs from local disk first, then MongoDB GridFS
+const serveUploadedPdf = (folderName) => async (req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
   res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
@@ -54,7 +54,7 @@ app.get('/uploads/invoices/:filename', async (req, res, next) => {
       return res.status(400).json({ message: 'Invalid filename' });
     }
 
-    const diskPath = path.join(__dirname, '../uploads/invoices', safeName);
+    const diskPath = path.join(__dirname, '../uploads', folderName, safeName);
     if (fs.existsSync(diskPath)) {
       return res.sendFile(diskPath);
     }
@@ -72,7 +72,10 @@ app.get('/uploads/invoices/:filename', async (req, res, next) => {
   } catch (err) {
     return next(err);
   }
-});
+};
+
+app.get('/uploads/invoices/:filename', serveUploadedPdf('invoices'));
+app.get('/uploads/purchase-bills/:filename', serveUploadedPdf('purchase-bills'));
 
 // Fallback static handler for any other local files under uploads/
 app.use('/uploads', (req, res, next) => {
@@ -83,10 +86,11 @@ app.use('/uploads', (req, res, next) => {
 }, express.static(path.join(__dirname, '../uploads')));
 
 // API Routes
-app.use('/api/auth',      require('./routes/auth.routes'));
-app.use('/api/customers', require('./routes/customer.routes'));
-app.use('/api/products',  require('./routes/product.routes'));
-app.use('/api/invoices',  require('./routes/invoice.routes'));
+app.use('/api/auth',           require('./routes/auth.routes'));
+app.use('/api/customers',      require('./routes/customer.routes'));
+app.use('/api/products',       require('./routes/product.routes'));
+app.use('/api/invoices',       require('./routes/invoice.routes'));
+app.use('/api/purchase-bills', require('./routes/purchaseBill.routes'));
 
 // Health check
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', time: new Date() }));
