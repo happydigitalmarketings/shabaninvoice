@@ -19,6 +19,7 @@ export interface Customer {
   _id?: string;
   name: string;
   customerType?: CustomerType;
+  sellingPrice?: number | null;
   branch?: string;
   gstin?: string;
   phone?: string;
@@ -33,6 +34,7 @@ export interface Customer {
 export interface CustomerFormData {
   name: string;
   customerType?: CustomerType;
+  sellingPrice?: number | null;
   branch?: string;
   gstin?: string;
   phone?: string;

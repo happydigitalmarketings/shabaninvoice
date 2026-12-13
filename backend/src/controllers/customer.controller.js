@@ -2,6 +2,15 @@ const Customer = require('../models/Customer');
 const Invoice = require('../models/Invoice');
 const { normalizeCustomerType } = require('../constants/customerTypes');
 
+const normalizeSellingPrice = (value) => {
+  if (value === '' || value === null || value === undefined) return null;
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) {
+    throw new Error('Selling price must be a non-negative number');
+  }
+  return num;
+};
+
 // GET /api/customers
 const getAll = async (req, res) => {
   try {
@@ -70,6 +79,7 @@ const create = async (req, res) => {
     const payload = {
       ...req.body,
       customerType: normalizeCustomerType(req.body.customerType),
+      sellingPrice: normalizeSellingPrice(req.body.sellingPrice),
     };
     const customer = await Customer.create(payload);
     res.status(201).json(customer);
@@ -84,6 +94,9 @@ const update = async (req, res) => {
     const payload = { ...req.body };
     if (payload.customerType !== undefined) {
       payload.customerType = normalizeCustomerType(payload.customerType);
+    }
+    if (payload.sellingPrice !== undefined) {
+      payload.sellingPrice = normalizeSellingPrice(payload.sellingPrice);
     }
     const customer = await Customer.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true });
     if (!customer) return res.status(404).json({ message: 'Customer not found' });

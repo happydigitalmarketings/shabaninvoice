@@ -17,6 +17,7 @@ const customerSchema = new mongoose.Schema(
   {
     name:            { type: String, required: true, trim: true },
     customerType:    { type: String, enum: CUSTOMER_TYPES, default: 'Customer', trim: true },
+    sellingPrice:    { type: Number, min: 0, default: null },
     branch:          { type: String, trim: true },
     gstin:           { type: String, trim: true },
     phone:           { type: String, trim: true },
