@@ -15,6 +15,7 @@ import Invoices      from './pages/Invoices';
 import CreateInvoice from './pages/CreateInvoice';
 import InvoiceDetail from './pages/InvoiceDetail';
 import Customers     from './pages/Customers';
+import Enquiries     from './pages/Enquiries';
 import PurchaseBills from './pages/PurchaseBills';
 import Products      from './pages/Products';
 import Reports       from './pages/Reports';
@@ -29,6 +30,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/invoices/new':   'New Invoice',
   '/purchase-bills': 'Purchase Bills',
   '/customers':      'Customers',
+  '/enquiries':      'Enquiries',
   '/resellers':      'Resellers',
   '/stores':         'Stores',
   '/products':       'Products',
@@ -68,6 +70,7 @@ const AppShell: React.FC = () => {
               <Route path="/invoices/:id/edit" element={<CreateInvoice />} />
               <Route path="/purchase-bills" element={<PurchaseBills />} />
               <Route path="/customers"      element={<Customers key="Customer" filterType="Customer" />} />
+              <Route path="/enquiries"      element={<Enquiries />} />
               <Route path="/resellers"      element={<Customers key="Reseller" filterType="Reseller (Wholesale / Distributor)" />} />
               <Route path="/stores"         element={<Customers key="Store" filterType="Store" />} />
               <Route path="/products"       element={<Products />} />

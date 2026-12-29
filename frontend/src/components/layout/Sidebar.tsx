@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  LayoutDashboard, FileText, Plus, Receipt, Users, Store, Briefcase, Package,
+  LayoutDashboard, FileText, Plus, Receipt, Users, MessageSquareText, Store, Briefcase, Package,
   BarChart3, Settings, LogOut, ChefHat, DownloadCloud,
   Sun, Moon,
 } from 'lucide-react';
@@ -21,7 +21,8 @@ const navItems = [
   { to: '/invoices',       icon: FileText,        label: 'Invoices' },
   { to: '/invoices/new',   icon: Plus,            label: 'New Invoice' },
   { to: '/purchase-bills', icon: Receipt,         label: 'Purchase Bills' },
-  { to: '/customers',      icon: Users,           label: 'Customers' },
+  { to: '/customers',      icon: Users,             label: 'Customers' },
+  { to: '/enquiries',      icon: MessageSquareText, label: 'Enquiries' },
   { to: '/resellers',    icon: Briefcase,       label: 'Resellers' },
   { to: '/stores',       icon: Store,           label: 'Stores' },
   { to: '/products',     icon: Package,         label: 'Products' },

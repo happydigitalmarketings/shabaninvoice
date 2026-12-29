@@ -91,6 +91,7 @@ app.use('/api/customers',      require('./routes/customer.routes'));
 app.use('/api/products',       require('./routes/product.routes'));
 app.use('/api/invoices',       require('./routes/invoice.routes'));
 app.use('/api/purchase-bills', require('./routes/purchaseBill.routes'));
+app.use('/api/enquiries',      require('./routes/enquiry.routes'));
 
 // Health check
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', time: new Date() }));
