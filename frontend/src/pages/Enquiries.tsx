@@ -191,6 +191,13 @@ const getDisplayDate = (item: Enquiry): string =>
 const getFullDisplayDate = (item: Enquiry): string =>
   safeFormatDate(item.enquiryDate || item.createdAt, 'dd MMM yyyy');
 
+const formatDisplayPhone = (phone: string): string => {
+  const cleaned = String(phone || '').trim();
+  const match = cleaned.match(/^(\+91)[\s-]*(\d.*)$/);
+  if (match) return `${match[1]} ${match[2]}`;
+  return cleaned;
+};
+
 const buildImportStateFromText = (
   fileName: string,
   rawText: string,
@@ -215,11 +222,29 @@ const buildImportStateFromText = (
   };
 };
 
+const PAGE_SIZE = 10;
+
+const getPageNumbers = (current: number, total: number): (number | 'ellipsis')[] => {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, idx) => idx + 1);
+  }
+  const pages: (number | 'ellipsis')[] = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+
+  if (start > 2) pages.push('ellipsis');
+  for (let p = start; p <= end; p += 1) pages.push(p);
+  if (end < total - 1) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
+};
+
 const Enquiries: React.FC = () => {
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [cities, setCities] = useState<string[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [search, setSearch] = useState('');
   const [cityFilter, setCityFilter] = useState('all');
@@ -265,6 +290,23 @@ const Enquiries: React.FC = () => {
   useEffect(() => {
     fetchEnquiries();
   }, [fetchEnquiries]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, cityFilter, statusFilter, fromDate, toDate]);
+
+  const totalPages = Math.max(1, Math.ceil(enquiries.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * PAGE_SIZE;
+  const endIndex = Math.min(startIndex + PAGE_SIZE, enquiries.length);
+  const paginatedEnquiries = useMemo(
+    () => enquiries.slice(startIndex, endIndex),
+    [enquiries, startIndex, endIndex]
+  );
+  const pageNumbers = useMemo(
+    () => getPageNumbers(safePage, totalPages),
+    [safePage, totalPages]
+  );
 
   const mappedImportRows = useMemo(() => {
     if (!csvImport) return { valid: [] as EnquiryImportRow[], invalidCount: 0 };
@@ -717,7 +759,7 @@ const Enquiries: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {enquiries.map((item, idx) => {
+                {paginatedEnquiries.map((item, idx) => {
                   const statusKey = normalizeDisplayStatus(item.status);
                   const meta = STATUS_META[statusKey];
                   const isConverted = statusKey === 'converted';
@@ -733,11 +775,12 @@ const Enquiries: React.FC = () => {
                           style={{
                             color: 'var(--color-text-primary)',
                             fontFamily: 'var(--font-mono)',
-                            fontSize: 'var(--text-xs)',
-                            fontWeight: 500,
+                            fontSize: 'var(--text-base)',
+                            fontWeight: 400,
+                            letterSpacing: '0.02em',
                           }}
                         >
-                          {item.phone}
+                          {formatDisplayPhone(item.phone)}
                         </a>
                       </td>
                       <td style={{ padding: 'var(--space-3) var(--space-4)' }}>
@@ -833,6 +876,71 @@ const Enquiries: React.FC = () => {
             </table>
           </div>
         )}
+
+        {!loading && enquiries.length > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 'var(--space-3)',
+              padding: 'var(--space-3) var(--space-4)',
+              borderTop: '1px solid var(--color-border)',
+            }}
+          >
+            <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+              Showing <strong>{startIndex + 1}</strong> to <strong>{endIndex}</strong> of{' '}
+              <strong>{enquiries.length}</strong> {enquiries.length === 1 ? 'enquiry' : 'enquiries'}
+            </span>
+
+            {totalPages > 1 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-1)', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                >
+                  Prev
+                </button>
+                {pageNumbers.map((page, idx) =>
+                  page === 'ellipsis' ? (
+                    <span
+                      key={`ellipsis-${idx}`}
+                      style={{
+                        padding: '0 6px',
+                        fontSize: 'var(--text-xs)',
+                        color: 'var(--color-text-muted)',
+                      }}
+                    >
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={page}
+                      type="button"
+                      className={`btn btn-sm ${page === safePage ? 'btn-primary' : 'btn-secondary'}`}
+                      style={{ minWidth: 32, padding: '4px 8px' }}
+                      onClick={() => setCurrentPage(page)}
+                      aria-current={page === safePage ? 'page' : undefined}
+                    >
+                      {page}
+                    </button>
+                  )
+                )}
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* View Details Modal (for Converted enquiries) */}
@@ -888,9 +996,17 @@ const Enquiries: React.FC = () => {
                   </div>
                   <a
                     href={`tel:${viewing.phone}`}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--color-primary)', fontWeight: 500 }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      color: 'var(--color-primary)',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 'var(--text-base)',
+                      fontWeight: 400,
+                    }}
                   >
-                    <Phone size={14} /> {viewing.phone}
+                    <Phone size={15} /> {formatDisplayPhone(viewing.phone)}
                   </a>
                 </div>
                 <div>
@@ -1209,7 +1325,7 @@ const Enquiries: React.FC = () => {
                           <tr key={`${row.phone}-${idx}`}>
                             <td style={{ fontWeight: 600 }}>{row.name}</td>
                             <td style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)' }}>
-                              {row.phone}
+                              {formatDisplayPhone(row.phone)}
                             </td>
                             <td>{row.city || '—'}</td>
                             <td style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>
